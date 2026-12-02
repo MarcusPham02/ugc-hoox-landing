@@ -58,6 +58,10 @@
       observer.observe(element);
     });
 
+    // Tells the <head> fallback that reveals are wired up, so it keeps the
+    // js-reveal class (which is what hides .reveal* until they scroll in).
+    window.__ugcRevealReady = true;
+
     console.log(`Observing ${revealElements.length} elements for scroll reveal`);
   }
 
@@ -72,6 +76,7 @@
     revealElements.forEach(element => {
       element.classList.add('active');
     });
+    window.__ugcRevealReady = true;
   }
 
   // ========== NAVIGATION SCROLL BEHAVIOR ==========
@@ -239,15 +244,23 @@
     if (!hamburger || !mainNav) return;
 
     hamburger.addEventListener('click', () => {
-      hamburger.classList.toggle('active');
-      mainNav.classList.toggle('active');
+      const isOpen = mainNav.classList.toggle('active');
+      hamburger.classList.toggle('active', isOpen);
+      hamburger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      document.body.classList.toggle('nav-locked', isOpen);
     });
 
-    // Close menu when clicking outside
+    // The menu is a full-screen sheet: any tap outside the menu button closes
+    // it (a link tap also scrolls to its section), and so does Escape.
     document.addEventListener('click', (e) => {
-      if (!hamburger.contains(e.target) && !mainNav.contains(e.target)) {
-        hamburger.classList.remove('active');
-        mainNav.classList.remove('active');
+      if (!hamburger.contains(e.target)) {
+        closeMobileMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mainNav.classList.contains('active')) {
+        closeMobileMenu();
+        hamburger.focus();
       }
     });
   }
@@ -261,7 +274,9 @@
 
     if (hamburger && mainNav) {
       hamburger.classList.remove('active');
+      hamburger.setAttribute('aria-expanded', 'false');
       mainNav.classList.remove('active');
+      document.body.classList.remove('nav-locked');
     }
   }
 

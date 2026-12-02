@@ -1,7 +1,10 @@
 /**
  * UGC Hoox - Form Handler
  * Handles FAQ accordion and contact form functionality
- * Integrates with Netlify Forms AND Supabase for submission
+ * The waitlist form submits ONLY to Supabase (no Netlify Forms):
+ *   form → Supabase "waitlist" INSERT → Database Webhook →
+ *   Edge Function supabase/functions/waitlist-resend → Resend contact + confirmation email.
+ * The front-end never calls Resend directly; it only needs the insert to succeed.
  *
  * Supabase setup:
  *   1. Create a "waitlist" table in your Supabase project with columns:
@@ -9,6 +12,7 @@
  *        name        (text, not null)
  *        email       (text, not null)
  *        message     (text)
+ *        variant     (text)
  *        created_at  (timestamptz, default: now())
  *   2. Set window.SUPABASE_URL and window.SUPABASE_ANON_KEY in index.html
  *      (the <script> block just above the JS file includes).
@@ -153,8 +157,8 @@
     var client = getSupabaseClient();
 
     if (!client) {
-      // Credentials not configured — resolve silently so Netlify path still works.
-      return Promise.resolve({ skipped: true });
+      // Supabase is now the only destination, so missing credentials is a failure.
+      return Promise.reject(new Error('Supabase is not configured'));
     }
 
     return client
@@ -195,54 +199,26 @@
   }
 
   /**
-   * Submits form data to Netlify Forms via URL-encoded POST.
-   * Returns a Promise that resolves on HTTP 2xx, rejects otherwise.
-   */
-  function submitToNetlify(form, formObject) {
-    var encode = function(data) {
-      return Object.keys(data)
-        .map(function(key) {
-          return encodeURIComponent(key) + '=' + encodeURIComponent(data[key]);
-        })
-        .join('&');
-    };
-
-    return fetch(form.getAttribute('action') || '/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: encode(formObject)
-    }).then(function(response) {
-      if (!response.ok) {
-        return response.text().then(function(text) {
-          console.error('Netlify response:', text);
-          throw new Error('Netlify submission failed (' + response.status + ')');
-        });
-      }
-      console.log('Netlify Forms submission succeeded.');
-      return response;
-    });
-  }
-
-  /**
-   * Handles contact form submission.
-   * Fires both Netlify Forms and Supabase inserts in parallel.
-   * Shows success if at least one destination accepted the data.
-   * Shows an error only if both fail.
+   * Handles waitlist form submission: one Supabase insert. The Resend
+   * confirmation email is sent server-side by the waitlist-resend Edge Function.
    */
   function handleFormSubmit(e) {
     e.preventDefault();
 
     var form = e.target;
 
-    // Validate required fields. 'message' is optional (see the waitlist form),
-    // so it's excluded here; its min-length check in validateField only fires
-    // when a value is actually present.
-    var isValid = true;
-    var fields = ['name', 'email'];
+    // Honeypot filled → almost certainly a bot. Pretend it worked, send nothing.
+    if (form.elements['website'] && form.elements['website'].value) {
+      showFormMessage('You\'re on the list! Check your inbox for a confirmation.', 'success');
+      form.reset();
+      return;
+    }
 
-    fields.forEach(function(fieldName) {
-      var field = form[fieldName];
-      if (!validateField(field)) {
+    // Validate required fields. 'message' is optional; its min-length check in
+    // validateField only fires when a value is actually present.
+    var isValid = true;
+    ['name', 'email', 'message'].forEach(function(fieldName) {
+      if (!validateField(form.elements[fieldName])) {
         isValid = false;
       }
     });
@@ -258,39 +234,16 @@
     submitBtn.innerHTML = '<span class="btn-loader"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span> Sending...';
     submitBtn.disabled = true;
 
-    // Build plain object from FormData (includes form-name for Netlify)
-    var formData = new FormData(form);
-    var formObject = {};
-    formData.forEach(function(value, key) {
-      formObject[key] = value;
-    });
+    var f = form.elements;
+    var name    = f['name'].value.trim();
+    var email   = f['email'].value.trim().toLowerCase();
+    var message = f['message'].value.trim();
+    var variant = (f['variant'] ? f['variant'].value : '').trim();
 
-    var name    = (formObject['name']    || '').trim();
-    var email   = (formObject['email']   || '').trim();
-    var message = (formObject['message'] || '').trim();
-    var variant = (formObject['variant'] || '').trim();
-
-    // Fire both destinations in parallel; neither blocks the other
-    Promise.allSettled([
-      submitToNetlify(form, formObject),
-      submitToSupabase(name, email, message, variant)
-    ]).then(function(results) {
-      var netlifyResult  = results[0];
-      var supabaseResult = results[1];
-
-      var netlifyOk  = netlifyResult.status  === 'fulfilled';
-      var supabaseOk = supabaseResult.status === 'fulfilled';
-
-      if (netlifyResult.status === 'rejected') {
-        console.error('Netlify error:', netlifyResult.reason);
-      }
-      if (supabaseResult.status === 'rejected') {
-        console.error('Supabase error:', supabaseResult.reason);
-      }
-
-      if (netlifyOk || supabaseOk) {
+    submitToSupabase(name, email, message, variant)
+      .then(function() {
         showFormMessage(
-          'You\'re on the list! We\'ll be in touch soon.',
+          'You\'re on the list! Check your inbox for a confirmation email.',
           'success'
         );
         form.reset();
@@ -299,19 +252,23 @@
         var inputs = form.querySelectorAll('.form-input, .form-textarea');
         inputs.forEach(function(input) { input.classList.remove('success'); });
 
-        // Clear success message after 5 seconds
-        setTimeout(hideFormMessage, 5000);
-      } else {
+        setTimeout(hideFormMessage, 6000);
+      })
+      .catch(function(err) {
+        console.error('Waitlist signup failed:', err);
+        // 23505 = unique violation, if the table has a unique index on email
+        var duplicate = err && err.code === '23505';
         showFormMessage(
-          'Oops! Something went wrong. Please try again or email us directly.',
-          'error'
+          duplicate
+            ? 'You\'re already on the list. We\'ll be in touch soon.'
+            : 'Oops! Something went wrong. Please try again in a moment.',
+          duplicate ? 'success' : 'error'
         );
-      }
-    })
-    .finally(function() {
-      submitBtn.innerHTML = originalBtnText;
-      submitBtn.disabled = false;
-    });
+      })
+      .finally(function() {
+        submitBtn.innerHTML = originalBtnText;
+        submitBtn.disabled = false;
+      });
   }
 
   /**
