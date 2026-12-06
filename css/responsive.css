@@ -9,65 +9,10 @@
 /* Mobile-specific adjustments */
 @media (max-width: 767px) {
 
-  /* Navigation */
-  .nav-center {
-    position: fixed;
-    top: 70px;
-    right: -100%;
-    left: auto;
-    transform: none;
-    width: 100%;
-    max-width: 300px;
-    height: calc(100vh - 70px);
-    background-color: var(--primary-white);
-    border-left: 1px solid var(--medium-gray);
-    box-shadow: -2px 0 8px var(--shadow-light);
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    padding: var(--space-2xl) var(--space-xl);
-    transition: right var(--transition-base);
-    z-index: 999;
-  }
-
-  .main-nav {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    width: 100%;
-  }
-
-  .nav-center.active,
-  .main-nav.active {
-    right: 0;
-  }
-
-  .nav-link {
-    width: 100%;
-    padding: var(--space-md) 0;
-    border-bottom: 1px solid var(--soft-gray);
-    font-size: var(--text-base);
-  }
-
-  .nav-link::after {
-    display: none;
-  }
-
-  .hamburger {
-    display: flex;
-  }
-
-  .btn-waitlist {
-    padding: 8px 14px;
-    font-size: var(--text-xs);
-  }
-
-  .lang-toggle {
-    padding: 6px 10px;
-  }
-
-  .lang-toggle .lang-icon {
-    display: none;
+  .creator-social {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   /* Hero Section */
@@ -189,52 +134,16 @@
   }
 }
 
-/* ========== TABLET (768px - 1023px) ========== */
-@media (min-width: 768px) {
-
-  /* Navigation */
-  .hamburger {
+/* ========== VERY NARROW PHONES (up to 359px, e.g. iPhone SE 1st gen) ========== */
+@media (max-width: 359px) {
+  /* Logo mark only; the link keeps its aria-label "UGC Hoox home" */
+  .logo-text {
     display: none;
   }
+}
 
-  .nav-center {
-    position: static;
-    left: auto;
-    right: auto;
-    top: auto;
-    transform: none;
-    width: auto;
-    max-width: none;
-    height: auto;
-    padding: 0;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    justify-self: center;
-  }
-
-  .main-nav {
-    position: static;
-    flex-direction: row;
-    gap: var(--space-xl);
-    padding: 0;
-    height: auto;
-    width: auto;
-    max-width: none;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-  }
-
-  .nav-link {
-    width: auto;
-    padding-bottom: var(--space-xs);
-    border: none;
-  }
-
-  .nav-link::after {
-    display: block;
-  }
+/* ========== TABLET (768px - 1023px) ========== */
+@media (min-width: 768px) {
 
   /* Hero Section */
   .hero-section {
@@ -260,11 +169,6 @@
 
 /* ========== DESKTOP (1024px - 1439px) ========== */
 @media (min-width: 1024px) {
-
-  /* Navigation */
-  .main-nav {
-    gap: var(--space-2xl);
-  }
 
   /* Hero Section */
   .hero-section {
@@ -301,10 +205,6 @@
     max-width: 900px;
   }
 
-  /* Contact Form */
-  .contact-form {
-    max-width: 700px;
-  }
 }
 
 /* ========== LARGE DESKTOP (1440px and up) ========== */
@@ -375,12 +275,6 @@
     padding: var(--space-md) var(--space-xl);
   }
 
-  .nav-link {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
-
   .question-header {
     min-height: 60px;
   }
@@ -396,10 +290,6 @@
     box-shadow: 0 2px 8px var(--shadow-light);
   }
 
-  .btn-primary:hover {
-    transform: none;
-    box-shadow: 0 2px 8px var(--shadow-light);
-  }
 
   .btn-secondary:hover {
     transform: none;
@@ -474,11 +364,6 @@
     color: var(--dark-text);
   }
 
-  .nav-header {
-    background-color: #1a1a1a;
-    border-bottom-color: #404040;
-  }
-
   .pricing-card,
   .contact-form,
   .results-area {
@@ -518,7 +403,7 @@
 
   /* Enhanced focus for keyboard navigation */
   *:focus-visible {
-    outline: 3px solid var(--accent-blue);
+    outline: 3px solid var(--dark-text);
     outline-offset: 3px;
     transition: outline-offset 0.2s ease;
   }
@@ -567,3 +452,26 @@
     display: none !important;
   }
 }
+
+/* ========== HERO APP MOCK — tablet & mobile ========== */
+@media (max-width: 860px) {
+  .hero-visual { padding-bottom: var(--space-lg); }
+  /* Keep the floating card inside the viewport once the hero stacks */
+  .extract-card--float { right: 12px; bottom: -24px; }
+}
+
+@media (max-width: 767px) {
+  .app-body { grid-template-columns: minmax(0, 1fr); }
+  .app-sidebar { display: none; }
+  .app-day { min-height: 36px; }
+  /* Chips become colour bars — the labels are too small to read on a phone */
+  .app-cal .deal-chip {
+    height: 5px;
+    padding: 0;
+    border-left: 0;
+    font-size: 0;
+    background: currentColor;
+  }
+  .extract-card--float { width: 200px; }
+}
+

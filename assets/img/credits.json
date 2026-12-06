@@ -1,0 +1,50 @@
+{
+ "note": "Credits for the photographs in this folder: photos.mjs credits prints the footer block for the ones the pages use.",
+ "photos": [
+  {
+   "file": "photo-f187688198.jpg",
+   "files": [
+    "photo-f187688198-500.jpg",
+    "photo-f187688198-960.jpg",
+    "photo-f187688198.jpg"
+   ],
+   "id": "f187688198",
+   "alt": "Middle-aged woman using a smartphone with laptop",
+   "by": "Shixart1985",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Middle-aged_woman_using_a_smartphone_with_laptop.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f116284387.jpg",
+   "files": [
+    "photo-f116284387-500.jpg",
+    "photo-f116284387-960.jpg",
+    "photo-f116284387.jpg"
+   ],
+   "id": "f116284387",
+   "alt": "Close-up of a woman using her smartphone while having coffee",
+   "by": "Nenad Stojkovic",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Close-up_of_a_woman_using_her_smartphone_while_having_coffee.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f194440257.jpg",
+   "files": [
+    "photo-f194440257-500.jpg",
+    "photo-f194440257-960.jpg",
+    "photo-f194440257.jpg"
+   ],
+   "id": "f194440257",
+   "alt": "Hands of a woman writing notes in her planner closeup",
+   "by": "Shixart1985",
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Hands_of_a_woman_writing_notes_in_her_planner_closeup.jpg",
+   "source": "Wikimedia Commons"
+  }
+ ]
+}

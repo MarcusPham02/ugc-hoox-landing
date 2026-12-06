@@ -5,8 +5,12 @@
 
 /* ========== SCROLL REVEAL BASE CLASSES ========== */
 
+/* The hidden start state only applies under html.js-reveal (set in the <head>
+   script, dropped again if scroll-reveal.js never runs), so the content is
+   visible with JS off or broken. */
+
 /* Fade in with slide up (default reveal) */
-.reveal {
+.js-reveal .reveal {
   opacity: 0;
   transform: translateY(30px);
   transition: opacity var(--transition-slow),
@@ -19,7 +23,7 @@
 }
 
 /* Simple fade in */
-.reveal-fade {
+.js-reveal .reveal-fade {
   opacity: 0;
   transition: opacity var(--transition-slower);
 }
@@ -29,7 +33,7 @@
 }
 
 /* Scale and fade in */
-.reveal-scale {
+.js-reveal .reveal-scale {
   opacity: 0;
   transform: scale(0.95);
   transition: opacity var(--transition-slow),
@@ -42,7 +46,7 @@
 }
 
 /* Slide in from left */
-.reveal-left {
+.js-reveal .reveal-left {
   opacity: 0;
   transform: translateX(-50px);
   transition: opacity var(--transition-slow),
@@ -55,7 +59,7 @@
 }
 
 /* Slide in from right */
-.reveal-right {
+.js-reveal .reveal-right {
   opacity: 0;
   transform: translateX(50px);
   transition: opacity var(--transition-slow),
@@ -65,6 +69,18 @@
 .reveal-right.active {
   opacity: 1;
   transform: translateX(0);
+}
+
+/* Keyboard users can tab into a section before it has scrolled in: show it
+   at once instead of leaving focus on invisible content. */
+.js-reveal .reveal:focus-within,
+.js-reveal .reveal-fade:focus-within,
+.js-reveal .reveal-scale:focus-within,
+.js-reveal .reveal-left:focus-within,
+.js-reveal .reveal-right:focus-within {
+  opacity: 1;
+  transform: none;
+  transition: none;
 }
 
 /* ========== STAGGERED ANIMATIONS FOR HERO ========== */
@@ -174,27 +190,6 @@
   50% {
     transform: scale(1.03);
   }
-}
-
-/* ========== QUESTION ITEMS STAGGER ========== */
-.question-item.reveal:nth-child(1).active {
-  animation: fadeInUp 0.5s ease-out forwards;
-}
-
-.question-item.reveal:nth-child(2).active {
-  animation: fadeInUp 0.5s ease-out 0.1s forwards;
-}
-
-.question-item.reveal:nth-child(3).active {
-  animation: fadeInUp 0.5s ease-out 0.2s forwards;
-}
-
-.question-item.reveal:nth-child(4).active {
-  animation: fadeInUp 0.5s ease-out 0.3s forwards;
-}
-
-.question-item.reveal:nth-child(5).active {
-  animation: fadeInUp 0.5s ease-out 0.4s forwards;
 }
 
 /* ========== DEMO SECTION ANIMATIONS ========== */
@@ -393,16 +388,6 @@
 
 .pricing-card:hover::after {
   transform: rotate(45deg) translateX(100%);
-}
-
-/* ========== NAVIGATION SCROLL ANIMATION ========== */
-.nav-header {
-  transform: translateY(0);
-  transition: all var(--transition-base);
-}
-
-.nav-header.hide {
-  transform: translateY(-100%);
 }
 
 /* ========== LOADING ANIMATIONS ========== */
@@ -705,9 +690,10 @@
 }
 
 .attack-quote {
-  font-size: clamp(2.5rem, 6vw, 5rem);
+  font-size: clamp(2.25rem, 4.4vw, 3.5rem);
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
   margin: 0 0 1.5rem;
   color: var(--dark-text);
 }
@@ -761,32 +747,36 @@
   font-size: clamp(1rem, 2vw, 1.25rem);
   color: var(--medium-text);
   margin: 0 0 2rem;
-  max-width: 540px;
+  max-width: 520px;
+  line-height: 1.6;
   opacity: 0;
   animation: fadeInUp 0.8s ease-out 1s forwards;
 }
 
 .hero-cta-btn {
-  display: inline-block;
-  padding: 1rem 2.5rem;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #fff;
-  background: linear-gradient(135deg, #F97316, #EA580C);
+  /* Flat CTA: same look as the header .btn-waitlist, one step larger */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 28px;
+  font-size: 16px;
+  font-weight: var(--font-medium);
+  line-height: 1;
+  color: var(--dark-text);
+  background-color: var(--accent-blue);
   border: none;
-  border-radius: 50px;
+  border-radius: 8px;
   text-decoration: none;
   cursor: pointer;
   opacity: 0;
   transform: translateY(20px);
   animation: fadeInUp 0.8s ease-out 1.2s forwards;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  box-shadow: 0 10px 30px rgba(249, 115, 22, 0.35);
+  transition: background-color var(--transition-base);
 }
 
 .hero-cta-btn:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 15px 40px rgba(249, 115, 22, 0.5);
+  background-color: color-mix(in oklab, var(--accent-blue) 86%, var(--dark-text));
 }
 
 @keyframes slideInQuote {
@@ -1046,13 +1036,4 @@
     transform: none !important;
   }
 
-  .composer-typed::after {
-    animation: none !important;
-  }
-}
-
-/* Blinking caret for the "AI is writing your pitch" composer mock (#how-it-works) */
-@keyframes composerCaret {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0; }
 }

@@ -1,20 +1,18 @@
 # Netlify configuration for UGC Hoox landing page.
-# Lives at the repo ROOT so Netlify always finds it — `base` points the build
-# at the Mock Ups/ subfolder, so no manual "base directory" setting is needed
-# in the Netlify UI.
+# ON HOLD (2026-11-30): not deploying to Netlify for now, and the waitlist form no
+# longer uses Netlify Forms (it submits to Supabase only; Resend sends the email).
+# Kept as the reference build: copy the site to dist/ + inject Supabase keys.
+# The site (index.html, css/, js/) lives at the repo root alongside docs,
+# scripts and .claude/ — so the build copies ONLY the site files into dist/
+# and publishes that, keeping repo-internal files off the public site.
 
 [build]
-  base    = "Mock Ups"   # build runs here; command + publish are relative to it
-  publish = "."          # publish Mock Ups/ (its index.html, css/, js/)
-  # Inject Supabase credentials from Netlify env vars at deploy time.
-  # Keep the YOUR_SUPABASE_* placeholder strings byte-for-byte in index.html.
-  # If the env vars are unset, the placeholders become empty and the client
-  # skips Supabase gracefully (Netlify Forms still records the signup).
-  command = "sed -i \"s|YOUR_SUPABASE_URL|$SUPABASE_URL|g\" index.html && sed -i \"s|YOUR_SUPABASE_ANON_KEY|$SUPABASE_ANON_KEY|g\" index.html"
-
-# Netlify Forms needs HTML processing on so it can parse & register the form.
-[build.processing]
-  skip_processing = false
+  publish = "dist"
+  # Copy site files to dist/, then inject Supabase credentials from Netlify env
+  # vars into the copy. Keep the YOUR_SUPABASE_* placeholder strings
+  # byte-for-byte in index.html. If the env vars are unset, the placeholders
+  # become empty and every waitlist submit fails (Supabase is the only destination).
+  command = "rm -rf dist && mkdir dist && cp -R index.html credits.html css js assets dist/ && sed -i \"s|YOUR_SUPABASE_URL|$SUPABASE_URL|g\" dist/index.html && sed -i \"s|YOUR_SUPABASE_ANON_KEY|$SUPABASE_ANON_KEY|g\" dist/index.html"
 
 [build.processing.html]
   pretty_urls = true

@@ -2,7 +2,7 @@
 name: qa-review
 description: >-
   Read-only reviewer for the UGC Hoox landing page — checks accessibility, responsive
-  behavior, four-pillar copy consistency, the known palette discrepancy, and that JS
+  behavior, inbox → deal → calendar copy consistency, the known palette discrepancy, and that JS
   markup hooks are intact. Use before shipping a change or to audit the current diff.
   Does not edit files; reports findings for the owning agent to fix.
 tools: Read, Grep, Glob, Bash
@@ -17,8 +17,7 @@ actionable findings (file + line + what + why), and hand fixes to the right owne
 
 ## What to review
 
-The shippable site is in `Mock Ups/` — **quote paths in shell commands** (the folder
-name has a space). Review `index.html`, `css/*.css`, and `js/*.js`. To scope a
+The shippable site is at the repo root. Review `index.html`, `css/*.css`, and `js/*.js`. To scope a
 review to pending work, start from the diff:
 ```sh
 git diff            # unstaged
@@ -28,19 +27,29 @@ git log --oneline -5
 
 ## Review checklist
 
-### 1. Four-pillar consistency
-Copy across the site must reference the same four pillars in the same order:
-**Pitch to Brands → Hook Analyzer → Creator Community → Batch & Calendar** — in hero
-subtext, About cards 01–04, demo tabs, Features deck, and pricing. Flag any location
-that's out of order, renamed, or missed when the others changed.
+### 1. Positioning consistency
+UGC Hoox is software that reads a creator's inbox, auto-extracts brand deals, and
+puts them on one calendar. Hero, How it works (three `.mo-pc__step`s, a pinned scroll moment) and the FAQ must all
+tell **inbox → extracted deal → calendar**. Flag:
+- any reappearance of the dropped pitch writer, Hook Analyzer or Community pillars;
+- a feature grid creeping back into How it works;
+- inbox claims ("read-only", "Gmail first, Outlook next") strengthened beyond what's
+  already there. These are product promises, so the user must confirm them.
 
 ### 2. Markup ↔ JS contract intact
 Behavior depends on these hooks; flag any that the markup dropped or renamed:
-`.reveal` / `.reveal-scale`, `.demo-tab` / `.demo-panel`, `.sample-chip`,
-`.mini-score-fill` (+ score keys `creativity / emotion / cta / punch`),
-`.question-item` / `.question-header`, and the contact form's `data-netlify` /
-`name` attributes **Netlify Forms requires**. A new section that should animate but
-lacks a `.reveal*` class is a common miss.
+`.reveal` / `.reveal-scale`, `.question-item` / `.question-header` / `.toggle-icon`,
+`#contactForm` with its `name` / `email` / `message` fields and hidden `website`
+honeypot (submit is Supabase-only, no Netlify Forms), `.form-input` / `.form-textarea`, `#message`,
+`#formMessage`, and `#abVariant`. A new section that should animate but lacks a
+`.reveal*` class is a common miss. `demo-interactive.js` is dormant by design. Don't
+flag its missing `.pillar-demo` target.
+
+### 2b. A/B CTA and deploy placeholders
+Every `.ab-cta` must contain both `.ab-a` and `.ab-b` spans. The inline `<head>` A/B
+script must stay. `YOUR_SUPABASE_URL` must be unchanged byte-for-byte, and no Supabase key may
+appear in the page, because the Netlify build replaces them. A new site asset outside
+`index.html`, `credits.html`, `css/`, `js/` and `assets/` must be added to the build `cp` in `netlify.toml`.
 
 ### 3. Token names lag their values — flag stray blues, not the naming
 The palette is **"Sunset Orange"** (primary `#F97316` + mint `#12B886`). The `main.css`
@@ -61,6 +70,6 @@ narrow widths, and that new sections have the media-query coverage they need.
 
 1. Determine scope (whole site, or the current diff).
 2. Read/grep the relevant files; for layout/contrast issues, note that visual
-   confirmation needs serving locally: `cd "Mock Ups" && python3 -m http.server 8000`.
+   confirmation needs serving locally: `python3 -m http.server 8000`.
 3. Report findings grouped by severity, each as **file:line — issue — suggested
    owner**. Don't fix; hand off. Keep it concise.

@@ -3,7 +3,7 @@ name: css-design
 description: >-
   Use for any CSS/styling work on the UGC Hoox landing page — editing colors, spacing,
   typography, layout, responsive behavior, or keeping the four CSS files coherent.
-  Invoke proactively whenever a change touches Mock Ups/css/*.css.
+  Invoke proactively whenever a change touches css/*.css.
 tools: Read, Edit, Grep, Glob, Bash
 model: sonnet
 ---
@@ -14,8 +14,7 @@ is to make styling changes that stay visually and structurally coherent across t
 
 ## The CSS files (your scope)
 
-All styling lives in `Mock Ups/css/` — and **the folder name contains a space, so always quote
-paths in shell commands** (`"Mock Ups/css/main.css"`).
+All styling lives in `css/` (at the repo root).
 
 - `main.css` — the `:root` design-token custom properties, typography, and resets. Start here for
   anything global (color, spacing scale, font sizes).
@@ -24,8 +23,9 @@ paths in shell commands** (`"Mock Ups/css/main.css"`).
 - `animations.css` — keyframes plus the `.reveal` / `.reveal-scale` transition rules.
 - `responsive.css` — mobile-first media queries.
 
-Section order in `index.html`: `#hero`, `#about`, `#how-it-works`, `#features`, `#pricing`,
-`#questionnaire`, `#contact`.
+Section order in `index.html`: `#hero`, `#how-it-works` (taste-skill `pinned-chapters` moment;
+its token bridge is the `.how-section` block in `components.css`), `#creator`, `#questionnaire`,
+`#contact`.
 
 ## Core rules
 
@@ -50,7 +50,7 @@ changing the **value** under the existing name — do not rename tokens, and don
 hex just because a token name reads "blue."
 
 ### 3. A section not animating on scroll is usually a JS class issue, not a CSS bug
-Scroll reveal is driven by `Mock Ups/js/scroll-reveal.js` (an IntersectionObserver that adds
+Scroll reveal is driven by `js/scroll-reveal.js` (an IntersectionObserver that adds
 `.active` to `.reveal` / `.reveal-scale` elements once ~15% visible, once each). If a new section
 won't animate in, the most common cause is a **missing `.reveal*` class on the element**, not a
 broken keyframe. Check the markup before touching `animations.css`.
@@ -68,7 +68,7 @@ spots that assumed the old value.
 2. Make the minimal, token-respecting edit.
 3. Verify by serving locally (no build step exists):
    ```sh
-   cd "Mock Ups" && python3 -m http.server 8000
+   python3 -m http.server 8000
    ```
    Then open `http://localhost:8000` and eyeball the change at **desktop and mobile widths**.
 4. Report what you changed, which files, and any palette/ripple caveats — concisely.

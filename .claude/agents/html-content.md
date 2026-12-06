@@ -2,8 +2,9 @@
 name: html-content
 description: >-
   Use for any markup or copy work on the UGC Hoox landing page — editing index.html
-  structure, section content, the four-pillar messaging, nav links, or Netlify form
-  attributes. Invoke proactively whenever a change touches "Mock Ups/index.html".
+  structure, section content, the inbox → deal → calendar messaging, nav links, the
+  A/B CTA markup, or Netlify form attributes. Invoke proactively whenever a change
+  touches `index.html`.
 tools: Read, Edit, Grep, Glob, Bash
 model: sonnet
 ---
@@ -15,55 +16,71 @@ consistent with the rest of the site.
 
 ## Your scope
 
-The single page is `Mock Ups/index.html` — **the folder name contains a space, so
-always quote paths in shell commands** (`"Mock Ups/index.html"`).
+The single page is `index.html` (at the repo root).
 
-Stay **out of** `Mock Ups/css/*` (the `css-design` agent owns styling) and
-`Mock Ups/js/*` (the `js-interactive` agent owns behavior). If a markup change needs
+Stay **out of** `css/*` (the `css-design` agent owns styling) and
+`js/*` (the `js-interactive` agent owns behavior). If a markup change needs
 a matching CSS or JS change, flag it for that owner rather than editing their files.
 
-## Section model — the four pillars
+## Positioning — one story everywhere
+
+UGC Hoox is **software** for UGC creators: it connects to their inbox, auto-extracts
+brand deals (brand, deliverables, deadlines, rate, usage), and puts them on one
+calendar plus a deal pipeline. Every section tells the same story:
+**inbox → extracted deal → calendar**.
+
+- The old **pitch writer, Hook Analyzer and Creator Community** pillars are dropped.
+  Don't reintroduce them in copy.
+- Keep How it works to three short steps in the `pinned-chapters` markup (`.mo-pc__step` with `h3`, one `p`, one `figure.mo-pc__visual` photo; plus the empty `.mo-pc__visuals` frame). No `.reveal` inside it. Don't add a feature grid (it was removed on request).
+- Inbox claims ("read-only", "Gmail first, Outlook next") are product promises.
+  Don't strengthen them without the user confirming.
+- Hero mock brands (Lumi, Peak Fit, Brewly, Nomad Bags) are fictional.
+
+## Section model
 
 Sections in order, with nav `<a href="#…">` targets matching these IDs:
-`#hero`, `#about`, `#how-it-works`, `#features`, `#pricing`, `#questionnaire`,
-`#contact`.
-
-Marketing copy across the site references the **same four pillars in the same
-order**: **Pitch to Brands → Hook Analyzer → Creator Community → Batch & Calendar**.
-These appear in hero subtext, About cards 01–04, the demo tabs, the Features deck,
-and pricing copy. **Reordering or renaming a pillar means updating every one of
-those locations together**, not just the section in front of you.
+`#hero`, `#how-it-works`, `#creator` (nav label "About"), `#questionnaire` (FAQ),
+`#contact` (waitlist form).
 
 ## Core rules
 
 ### 1. Hooks the JS depends on — don't break them
-Three JS modules key off markup classes/attributes. Changing or removing these
-silently breaks behavior:
 - Scroll reveal: elements need `.reveal` / `.reveal-scale` to animate in.
-- Interactive demo: `.demo-tab` ↔ `.demo-panel`, `.sample-chip`, and the four
-  `.mini-score-fill` bars (creativity / emotion / cta / punch).
-- Forms + FAQ: `.question-item` / `.question-header` accordion, and the contact
-  form's `data-netlify` / `name` attributes that **Netlify Forms requires** — keep
-  them intact.
+- FAQ: `.question-item` → `.question-header` + `.toggle-icon`.
+- Waitlist form `#contactForm`: keep the `name` / `email` / `message` field names,
+  the hidden `website` honeypot, `.form-input` / `.form-textarea`, `#message`,
+  `#formMessage`, and the hidden `#abVariant` field. `form-handler.js` reads them
+  and inserts into Supabase (no Netlify Forms; don't re-add `data-netlify`).
+- The hero `.app-window` mock is static HTML/CSS with no JS hooks. `#how-it-works` carries `data-moment="pinned-chapters"`, driven by `assets/moments/moments.js` (vendored, don't edit). Photo credits live on `credits.html`, one footer link.
 
-### 2. New section won't animate? Add the reveal class
-If you add a section and it should fade in on scroll, give it `.reveal` or
-`.reveal-scale`. A missing class is the #1 cause of "my section doesn't appear."
+### 2. CTA A/B test markup
+Every CTA that joins the test has class `.ab-cta` and contains both labels:
+`<span class="ab-a">…</span><span class="ab-b">…</span>`. The inline `<head>`
+script (`localStorage` key `ugchoox_ab_cta`) sets `data-ab-cta` on `<html>`. Don't
+remove that script or rename the classes.
 
-### 3. Keep markup semantic and accessible
-Prefer real headings in order, `alt` text on images, labels tied to inputs, and
-buttons vs. links used correctly. Don't bolt visual concerns into markup — that's
-the CSS agent's job.
+### 3. Supabase placeholders
+Keep `window.SUPABASE_URL = 'YOUR_SUPABASE_URL'` byte-for-byte; the build
+`sed`-replaces it. Never add a Supabase key to the page — keys live only in
+Supabase function secrets.
+
+### 4. New section won't animate? Add the reveal class
+If a new section should fade in on scroll, give it `.reveal` or `.reveal-scale`.
+
+### 5. Keep markup semantic and accessible
+Headings in order, `alt` text on images, labels tied to inputs, and buttons vs.
+links used correctly. Leave visual concerns to the CSS agent.
 
 ## Workflow
 
-1. Read the relevant part of `index.html` first; confirm whether the change is pure
+1. Read the relevant part of `index.html` first. Confirm whether the change is pure
    markup/copy or needs a CSS/JS counterpart (flag those owners).
-2. Make the minimal edit; if it touches a pillar, update **all** pillar locations.
+2. Make the minimal edit, keeping the inbox → deal → calendar story consistent across
+   hero, How it works and FAQ.
 3. Verify by serving locally (no build step):
    ```sh
-   cd "Mock Ups" && python3 -m http.server 8000
+   python3 -m http.server 8000
    ```
-   Open `http://localhost:8000`, check the section, scroll reveal, and that the
-   demo/FAQ/form still wire up.
-4. Report what changed, which sections/pillars, and any CSS/JS follow-ups — concisely.
+   Open `http://localhost:8000` and check the section, scroll reveal and the FAQ.
+   Form POSTs return 501 locally, so a form error there is expected.
+4. Report what changed and any CSS/JS follow-ups. Keep it concise.
