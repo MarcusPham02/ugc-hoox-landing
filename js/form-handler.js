@@ -101,6 +101,41 @@
   // ========== SUPABASE CLIENT ==========
 
   var SIGNUP_FUNCTION = 'waitlist-signup';
+  var VIEW_FUNCTION = 'ab-view';
+
+  /**
+   * <project origin>/functions/v1/<name>, or null when window.SUPABASE_URL is
+   * missing / still the placeholder / not a URL. Only the origin of the pasted
+   * URL is used, so a trailing "/rest/v1/" or slash is harmless.
+   */
+  function functionUrl(name) {
+    var url = window.SUPABASE_URL;
+    if (!url || url === 'YOUR_SUPABASE_URL') return null;
+    try {
+      return new URL(url).origin + '/functions/v1/' + name;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Counts this visitor once for the A/B test: only when the <head> script has
+   * just assigned (and stored) their variant. Fire-and-forget; failures are
+   * ignored so the page never notices.
+   */
+  function recordAbView() {
+    var variant = window.__abVariant;
+    var endpoint = functionUrl(VIEW_FUNCTION);
+    if (!window.__abNewVisitor || (variant !== 'A' && variant !== 'B') || !endpoint) return;
+    try {
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ variant: variant }),
+        keepalive: true
+      }).catch(function() {});
+    } catch (e) { /* ignore */ }
+  }
 
   /**
    * POSTs one signup to the waitlist-signup Edge Function.
@@ -110,23 +145,14 @@
    * project URL is missing or the network fails.
    */
   function submitSignup(payload) {
-    var url = window.SUPABASE_URL;
-
-    if (!url || url === 'YOUR_SUPABASE_URL') {
+    var endpoint = functionUrl(SIGNUP_FUNCTION);
+    if (!endpoint) {
       return Promise.reject(new Error(
-        'Supabase is not configured: set window.SUPABASE_URL in index.html.'
+        'Supabase is not configured: set window.SUPABASE_URL in index.html to the project URL.'
       ));
     }
 
-    // Only the origin matters: tolerates a pasted ".../rest/v1/" or trailing slash.
-    var base;
-    try {
-      base = new URL(url).origin;
-    } catch (e) {
-      return Promise.reject(new Error('window.SUPABASE_URL is not a valid URL: ' + url));
-    }
-
-    return fetch(base + '/functions/v1/' + SIGNUP_FUNCTION, {
+    return fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -395,6 +421,7 @@
 
     initAccordion();
     initContactForm();
+    recordAbView();
     initAutoExpandTextarea();
 
     console.log('Form handlers initialization complete!');

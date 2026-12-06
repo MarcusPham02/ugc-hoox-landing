@@ -87,25 +87,44 @@ Waitlist segment).
 2. Submit the form — expect success with no 501.
 3. Verify it landed:
    - Supabase → **Table Editor → `waitlist`** — the row incl. `variant`.
-   - Counts:
-     ```sh
-     export SUPABASE_URL="https://<your-ref>.supabase.co"
-     export SUPABASE_SERVICE_KEY="<service_role key>"   # NOT the anon key; never commit
-     bash scripts/waitlist-count.sh
-     ```
+   - Counts: run the `waitlist-stats` command below.
 4. A/B sanity (live console): `localStorage.setItem('ugchoox_ab_cta','B'); location.reload()`
-   — all CTAs flip to variant B, and a submit records `variant=B`.
+   — all CTAs flip to variant B, and a submit records `variant=B`. (Switching
+   this way isn't counted as a new visitor; only a first visit is.)
 
-## Reading A/B results
+## A/B test — visitors, signups, results
 
-Simple comparison (assignment is ~50/50, so compare raw counts):
+**How it's measured.** The `<head>` script gives each new visitor A ("Get Early
+Access") or B ("Join the Waitlist") at 50/50 and remembers it
+(`localStorage` key `ugchoox_ab_cta`). The first time it assigns *and stores* a
+variant, the page sends one `{variant}` to the **`ab-view`** function, which
+adds a row to `ab_views` (no IP, no personal data; stops counting above
+`AB_VIEWS_PER_HOUR`, default 2000). Reloads and returning visitors aren't
+counted. If the browser blocks storage, the variant is random on each load and
+no view is counted. Signups carry the variant they saw.
 
-```sql
-select coalesce(variant,'(none)') as variant, count(*) as signups
-from waitlist group by variant order by variant;
+**Read the results** (admin; same `ADMIN_SECRET` as the resend admin):
+```sh
+curl "https://<ref>.supabase.co/functions/v1/waitlist-stats" -H "x-admin-secret: $ADMIN_SECRET"
 ```
+Per variant you get `visitors`, `signups`, `confirmed` and `conversion_pct`
+(signups since `tracking_since` ÷ visitors), plus a two-proportion z-test:
+`"B ahead, likely real (p=0.021)"`, `"no clear winner yet (…)"`, or `"not enough
+data yet"` until there are 100+ visitors per variant and 20+ signups. Signups
+from before visitor counting started are listed separately
+(`signups_before_tracking`) and left out of the rates.
 
-Or `bash scripts/waitlist-count.sh` (prints total + A + B).
+**One-time setup:**
+1. Table `ab_views` (Table Editor or SQL Editor — not kept in the repo):
+   `id` int8 identity primary key, `created_at` timestamptz default `now()`,
+   `variant` text not null. **RLS enabled, no policies.**
+2. Deploy:
+   ```sh
+   supabase functions deploy ab-view --no-verify-jwt
+   supabase functions deploy waitlist-stats --no-verify-jwt
+   supabase functions deploy waitlist-signup --no-verify-jwt          # shared code changed
+   supabase functions deploy waitlist-resend-pending --no-verify-jwt  # shared code changed
+   ```
 
 ## Resend — confirmation email + contact
 

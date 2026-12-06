@@ -34,7 +34,8 @@
  * Deploy: supabase functions deploy waitlist-signup --no-verify-jwt
  */
 
-import { db, ensureOk, hourStamp, markConfirmed, env } from '../_shared/supabase.ts';
+import { agoParam, countRows, db, ensureOk, env, hourStamp, markConfirmed } from '../_shared/supabase.ts';
+import { allowedOrigin, json, preflight, readObject } from '../_shared/http.ts';
 import { createContact, sendConfirmation } from '../_shared/resend.ts';
 
 // Limits match the form's maxlength attributes in index.html.
@@ -52,22 +53,6 @@ type Existing = { id: number; confirmation_sent_at: string | null };
 function limit(name: string, fallback: number): number {
   const value = Number(Deno.env.get(name));
   return Number.isInteger(value) && value > 0 ? value : fallback;
-}
-
-// ---------------------------------------------------------------- CORS
-
-function allowedOrigin(req: Request): string | null {
-  const origin = req.headers.get('Origin');
-  if (!origin) return null;
-  const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
-    .split(',').map((o) => o.trim()).filter(Boolean);
-  return allowed.includes(origin) ? origin : null;
-}
-
-function json(body: unknown, status: number, origin: string | null): Response {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', Vary: 'Origin' };
-  if (origin) headers['Access-Control-Allow-Origin'] = origin;
-  return new Response(JSON.stringify(body), { status, headers });
 }
 
 // ---------------------------------------------------------------- validation
@@ -104,26 +89,15 @@ async function hashIp(ip: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Rows in signup_attempts matching the filter (exact count from Content-Range). */
-async function countAttempts(filter: string): Promise<number> {
-  const res = await ensureOk(
-    await db(`signup_attempts?select=id&${filter}&limit=1`, { headers: { Prefer: 'count=exact' } }),
-    'Count attempts',
-  );
-  await res.body?.cancel();
-  const total = res.headers.get('content-range')?.split('/')[1];
-  return Number(total) || 0;
-}
-
 /**
  * True when this signup is over a limit. Otherwise records the attempt (with
  * the hashed IP) and clears attempts older than 24h, then returns false.
  */
 async function rateLimited(ipHash: string | null): Promise<boolean> {
-  const since = encodeURIComponent(new Date(Date.now() - HOUR_MS).toISOString());
+  const since = agoParam(HOUR_MS);
 
-  if (await countAttempts(`created_at=gte.${since}`) >= limit('RATE_LIMIT_PER_HOUR', 50)) return true;
-  if (ipHash && await countAttempts(`created_at=gte.${since}&ip_hash=eq.${ipHash}`) >= limit('RATE_LIMIT_PER_IP', 3)) {
+  if (await countRows('signup_attempts', `created_at=gte.${since}`) >= limit('RATE_LIMIT_PER_HOUR', 50)) return true;
+  if (ipHash && await countRows('signup_attempts', `created_at=gte.${since}&ip_hash=eq.${ipHash}`) >= limit('RATE_LIMIT_PER_IP', 3)) {
     return true;
   }
 
@@ -135,8 +109,7 @@ async function rateLimited(ipHash: string | null): Promise<boolean> {
     }),
     'Record attempt',
   );
-  const old = encodeURIComponent(new Date(Date.now() - KEEP_ATTEMPTS_MS).toISOString());
-  await ensureOk(await db(`signup_attempts?created_at=lt.${old}`, { method: 'DELETE' }), 'Clean attempts');
+  await ensureOk(await db(`signup_attempts?created_at=lt.${agoParam(KEEP_ATTEMPTS_MS)}`, { method: 'DELETE' }), 'Clean attempts');
   return false;
 }
 
@@ -179,31 +152,12 @@ async function confirm(rowId: number, signup: Signup, idempotencyKey: string): P
 Deno.serve(async (req) => {
   const origin = allowedOrigin(req);
 
-  if (req.method === 'OPTIONS') {
-    if (!origin) return new Response(null, { status: 403 });
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'content-type',
-        'Access-Control-Max-Age': '86400',
-        Vary: 'Origin',
-      },
-    });
-  }
-
+  if (req.method === 'OPTIONS') return preflight(origin);
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
   if (!origin) return json({ error: 'origin' }, 403, null);
 
-  let body: Record<string, unknown>;
-  try {
-    const parsed = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-    body = parsed;
-  } catch {
-    return json({ error: 'invalid_json' }, 400, origin);
-  }
+  const body = await readObject(req);
+  if (!body) return json({ error: 'invalid_json' }, 400, origin);
 
   // Honeypot: a hidden field only bots fill in.
   if (text(body.website)) return json({ ok: true }, 200, origin);

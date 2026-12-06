@@ -8,18 +8,29 @@
 
     <!-- A/B test: assign a sticky CTA variant before paint so there's no flicker.
          A = "Get Early Access", B = "Join the Waitlist". CSS swaps the label off
-         the data-ab-cta attribute; the value also rides along on the form. -->
+         the data-ab-cta attribute; the value also rides along on the form.
+         window.__abNewVisitor is true only when a variant was just assigned AND
+         stored — js/form-handler.js then counts one view (ab-view function). -->
     <script>
       (function () {
         var KEY = 'ugchoox_ab_cta';
         var v;
+        var isNew = false;
         try {
           v = localStorage.getItem(KEY);
           if (v !== 'A' && v !== 'B') {
             v = Math.random() < 0.5 ? 'A' : 'B';
             localStorage.setItem(KEY, v);
+            isNew = true;
           }
-        } catch (e) { v = 'A'; }
+        } catch (e) {
+          // Storage blocked: pick at random on every load so the split stays 50/50.
+          // Not counted as a view (it would be counted on every reload).
+          if (v !== 'A' && v !== 'B') { v = Math.random() < 0.5 ? 'A' : 'B'; }
+          isNew = false;
+        }
+        window.__abVariant = v;
+        window.__abNewVisitor = isNew;
         document.documentElement.setAttribute('data-ab-cta', v);
         // Scroll reveal: .reveal* elements are hidden only while this class is
         // on <html>. With JS off they never get it; if scroll-reveal.js fails to

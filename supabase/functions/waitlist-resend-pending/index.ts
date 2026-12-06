@@ -20,7 +20,8 @@
  * Deploy: supabase functions deploy waitlist-resend-pending --no-verify-jwt
  */
 
-import { db, ensureOk, env, hourStamp, markConfirmed } from '../_shared/supabase.ts';
+import { db, ensureOk, hourStamp, markConfirmed } from '../_shared/supabase.ts';
+import { checkAdmin, reply } from '../_shared/http.ts';
 import { createContact, sendConfirmation } from '../_shared/resend.ts';
 
 const MAX_PER_RUN = 50;
@@ -30,30 +31,11 @@ type Pending = { id: number; name: string; email: string };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Compares two strings without returning early on the first differing character. */
-function safeEqual(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-
-function reply(body: unknown, status: number): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
-
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
 
-  let secret: string;
-  try {
-    secret = env('ADMIN_SECRET');
-  } catch (err) {
-    console.error(err);
-    return reply({ error: 'not_configured' }, 500);
-  }
-  if (!safeEqual(req.headers.get('x-admin-secret') ?? '', secret)) return reply({ error: 'unauthorized' }, 401);
+  const denied = checkAdmin(req);
+  if (denied) return denied;
 
   let rows: Pending[];
   try {

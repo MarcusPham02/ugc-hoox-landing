@@ -4,6 +4,7 @@
  * from the page. Tables (created in the dashboard, RLS on, no policies):
  *   waitlist         id, created_at, name, email (unique), variant, confirmation_sent_at
  *   signup_attempts  id, created_at, ip_hash
+ *   ab_views         id, created_at, variant   (one row per new visitor)
  */
 
 export function env(name: string): string {
@@ -63,6 +64,22 @@ export function db(path: string, init: RequestInit = {}): Promise<Response> {
 export async function ensureOk(res: Response, what: string): Promise<Response> {
   if (!res.ok) throw new Error(`${what} failed (${res.status}): ${await res.text()}`);
   return res;
+}
+
+/** Number of rows in `table` matching a PostgREST filter (exact, from Content-Range). */
+export async function countRows(table: string, filter = ''): Promise<number> {
+  const res = await ensureOk(
+    await db(`${table}?select=id${filter ? `&${filter}` : ''}&limit=1`, { headers: { Prefer: 'count=exact' } }),
+    `Count ${table}`,
+  );
+  await res.body?.cancel();
+  const total = res.headers.get('content-range')?.split('/')[1];
+  return Number(total) || 0;
+}
+
+/** ISO timestamp `ms` milliseconds ago, URL-encoded for a PostgREST filter. */
+export function agoParam(ms: number): string {
+  return encodeURIComponent(new Date(Date.now() - ms).toISOString());
 }
 
 /** Stamps a waitlist row once its confirmation email has gone out. */
