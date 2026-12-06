@@ -47,8 +47,8 @@ flag its missing `.pillar-demo` target.
 
 ### 2b. A/B CTA and deploy placeholders
 Every `.ab-cta` must contain both `.ab-a` and `.ab-b` spans. The inline `<head>` A/B
-script must stay. `YOUR_SUPABASE_URL` / `YOUR_SUPABASE_ANON_KEY` must be unchanged
-byte-for-byte, because the Netlify build replaces them. A new site asset outside
+script must stay. `YOUR_SUPABASE_URL` must be unchanged byte-for-byte, and no Supabase key may
+appear in the page, because the Netlify build replaces them. A new site asset outside
 `index.html`, `credits.html`, `css/`, `js/` and `assets/` must be added to the build `cp` in `netlify.toml`.
 
 ### 3. Token names lag their values — flag stray blues, not the naming

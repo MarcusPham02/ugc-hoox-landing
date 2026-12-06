@@ -23,8 +23,9 @@ All styling lives in `css/` (at the repo root).
 - `animations.css` — keyframes plus the `.reveal` / `.reveal-scale` transition rules.
 - `responsive.css` — mobile-first media queries.
 
-Section order in `index.html`: `#hero`, `#about`, `#how-it-works`, `#features`, `#pricing`,
-`#questionnaire`, `#contact`.
+Section order in `index.html`: `#hero`, `#how-it-works` (taste-skill `pinned-chapters` moment;
+its token bridge is the `.how-section` block in `components.css`), `#creator`, `#questionnaire`,
+`#contact`.
 
 ## Core rules
 

@@ -60,9 +60,9 @@ script (`localStorage` key `ugchoox_ab_cta`) sets `data-ab-cta` on `<html>`. Don
 remove that script or rename the classes.
 
 ### 3. Supabase placeholders
-Keep `window.SUPABASE_URL = 'YOUR_SUPABASE_URL'` and
-`window.SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY'` byte-for-byte. The Netlify
-build `sed`-replaces them.
+Keep `window.SUPABASE_URL = 'YOUR_SUPABASE_URL'` byte-for-byte; the build
+`sed`-replaces it. Never add a Supabase key to the page — keys live only in
+Supabase function secrets.
 
 ### 4. New section won't animate? Add the reveal class
 If a new section should fade in on scroll, give it `.reveal` or `.reveal-scale`.

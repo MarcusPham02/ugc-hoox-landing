@@ -336,12 +336,11 @@
                     id="contactForm"
                     name="contact"
                 >
-                    <!-- Submitted by js/form-handler.js only: inserts a row into the Supabase
-                         "waitlist" table; a Database Webhook then runs the waitlist-resend Edge
-                         Function, which sends the Resend confirmation email. -->
+                    <!-- Submitted by js/form-handler.js only: POSTs to the Supabase Edge Function
+                         waitlist-signup, which validates and stores the row (name, email, variant). -->
                     <!-- A/B variant the visitor saw; set by the inline head script -->
                     <input type="hidden" name="variant" id="abVariant" value="">
-                    <!-- Honeypot: humans never see or fill this; the JS drops any submit that has it -->
+                    <!-- Honeypot: humans never see or fill this; the JS and the Edge Function drop any submit that has it -->
                     <p style="display:none;" aria-hidden="true">
                         <label>Don't fill this out: <input name="website" tabindex="-1" autocomplete="off"></label>
                     </p>
@@ -354,6 +353,8 @@
                             name="name"
                             class="form-input"
                             placeholder="Your name"
+                            maxlength="100"
+                            autocomplete="name"
                             required
                         >
                     </div>
@@ -366,19 +367,10 @@
                             name="email"
                             class="form-input"
                             placeholder="you@example.com"
+                            maxlength="254"
+                            autocomplete="email"
                             required
                         >
-                    </div>
-
-                    <div class="form-group">
-                        <label for="message" class="form-label">Where do your brand deals come in? <span class="form-optional">(optional)</span></label>
-                        <textarea
-                            id="message"
-                            name="message"
-                            class="form-textarea"
-                            placeholder="e.g. Gmail, Outlook, Instagram DMs…"
-                            rows="4"
-                        ></textarea>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-block ab-cta"><span class="ab-a">Get Early Access</span><span class="ab-b">Join the Waitlist</span></button>
@@ -421,14 +413,13 @@
         </div>
     </footer>
 
-    <!-- Supabase JS client (CDN, no build step required) -->
-    <!-- SETUP: replace the two placeholder values below with your project's URL and anon key.
-         Find them at: https://supabase.com/dashboard → your project → Settings → API -->
+    <!-- Supabase project URL — the page's ONLY Supabase value; it holds no key.
+         The form POSTs to <this URL>/functions/v1/waitlist-signup. All keys live in
+         Supabase function secrets (see DEPLOY.md). The repo keeps the placeholder;
+         the host fills it in at build time. -->
     <script>
       window.SUPABASE_URL = 'YOUR_SUPABASE_URL';        // e.g. https://xxxxxxxxxxxx.supabase.co
-      window.SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY'; // starts with "eyJ..."
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
 
     <!-- JavaScript Files -->
     <script src="js/scroll-reveal.js"></script>

@@ -15,8 +15,7 @@ test suite. Your job is the page's behavior, kept simple and dependency-free.
 ## Your scope — three independent IIFE modules
 
 All behavior lives in `js/` (at the repo root). Each module is wrapped in an IIFE,
-shares no imports, and loads in this order at the bottom of `index.html`, after the
-pinned `supabase-js` CDN script (which exposes `window.supabase`):
+shares no imports, and loads in this order at the bottom of `index.html` (no external JS dependencies):
 
 1. **`scroll-reveal.js`** — an `IntersectionObserver` that adds `.active` to any
    `.reveal` / `.reveal-scale` element once 15% is visible. Each animates **once**
@@ -28,10 +27,10 @@ pinned `supabase-js` CDN script (which exposes `window.supabase`):
    no JS. How it works is driven by `assets/moments/moments.js` (vendored
    taste-skill `pinned-chapters`; don't edit, don't add `.reveal` there).
 3. **`form-handler.js`** — the FAQ accordion (`.question-item` → `.question-header`)
-   plus the `#contactForm` waitlist submit. It does one **Supabase** `waitlist`
-   insert (Netlify Forms was removed); a Database Webhook then runs the
-   `waitlist-resend` Edge Function, which sends the Resend confirmation email. With no
-   Supabase credentials the submit fails and shows the error message. A filled
+   plus the `#contactForm` waitlist submit. It POSTs to the Supabase Edge Function
+   `waitlist-signup` (plain `fetch`, no key — the page holds none), which validates
+   and stores the row; 409 → "already on the list", 400 `{field}` → that field's
+   error. With no Supabase credentials the submit fails and shows the error message. A filled
    `website` honeypot fakes success and sends nothing. The A/B `variant` (from
    `#abVariant`) is stored on the row.
 
@@ -51,7 +50,7 @@ shared global to "tidy" them.
 If your change needs a different class or structure, ask `html-content` to add it.
 Don't assume it exists. Current hooks: `.reveal` / `.reveal-scale` / `.active`,
 `.nav-link`, `#header`, `.question-item` / `.question-header` / `.toggle-icon`,
-`#contactForm`, `.form-input` / `.form-textarea`, `#message`, `#formMessage`,
+`#contactForm`, `.form-input`, `#formMessage`,
 `.field-error`, `#abVariant`, and the hidden `website` honeypot input.
 
 ### 3. Guard against missing nodes
@@ -59,8 +58,8 @@ A module may run on a page where its target section was edited or removed. Null-
 queried elements so one module failing doesn't throw and stop the others.
 
 ### 4. Never call Resend from the front end
-Confirmation emails come from a Supabase webhook → Edge Function. The client only
-needs the Supabase insert to succeed.
+Confirmation emails are sent server-side by the Edge Function. The client only
+needs the `waitlist-signup` call to succeed.
 
 ## Workflow
 
