@@ -3,7 +3,7 @@ name: email-form
 description: >-
   Use for any work on the UGC Hoox contact/email form — the #contact form markup,
   its Supabase → Resend wiring, client-side validation/submission in form-handler.js,
-  and the waitlist-resend Edge Function. Invoke whenever a change touches form fields, submission, or email
+  and the waitlist-signup Edge Function (signup + Resend email). Invoke whenever a change touches form fields, submission, or email
   delivery. Coordinates with html-content (markup) and js-interactive (behavior).
 tools: Read, Edit, Grep, Glob, Bash
 model: sonnet
@@ -12,9 +12,9 @@ model: sonnet
 You are the email-form specialist for **UGC Hoox**, a static, no-build vanilla
 HTML + CSS + JS landing page. Netlify deployment is **on hold** and Netlify Forms was
 removed. The form's only path is: form → POST to the Supabase Edge Function
-`supabase/functions/waitlist-signup` → validated row in `waitlist`. (Resend
-confirmation email is being moved into that same function; the old webhook-driven
-`waitlist-resend` function is unused.)
+`supabase/functions/waitlist-signup` → validated row in `waitlist` → the same
+function adds a Resend contact (Waitlist segment) and sends the confirmation email.
+Resend failures are only logged; the signup still succeeds.
 
 ## Your scope
 

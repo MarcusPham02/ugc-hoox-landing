@@ -11,7 +11,9 @@
  *   honeypot filled    → 200 { ok: true }   (looks successful, stores nothing)
  *   invalid field      → 400 { error: "invalid", field }
  *   email already in   → 409 { error: "duplicate" }
- *   stored             → 200 { ok: true }
+ *   stored             → 200 { ok: true }, then Resend: contact (+ Waitlist
+ *                        segment) and the "You're on the list" email. A Resend
+ *                        failure is only logged — the signup still counts.
  *   database failure   → 500 { error: "server" }
  *
  * Keys: the page holds NO Supabase key — it only knows this function's URL.
@@ -24,6 +26,12 @@
  *   DB_SECRET_KEY     OPTIONAL override (sb_secret_...). Not needed: by default the
  *                     function uses SUPABASE_SECRET_KEYS, which Supabase injects
  *                     automatically (see dbKey()).
+ *   RESEND_API_KEY    Resend API key (sending access). Without it no email is sent
+ *                     (logged), the signup still succeeds.
+ *   RESEND_FROM       sender, e.g. "UGC Hoox <hello@your-domain>" — must be on the
+ *                     domain verified in Resend
+ *   RESEND_SEGMENT_ID optional — Resend segment new contacts are added to
+ *   RESEND_REPLY_TO   optional — where replies to the confirmation go
  *   (SUPABASE_URL is injected by Supabase automatically.)
  *
  * Deploy: supabase functions deploy waitlist-signup --no-verify-jwt
@@ -136,16 +144,99 @@ async function emailExists(email: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Inserts the signup; "duplicate" if the unique email index rejects it. */
-async function insertSignup(signup: Signup): Promise<'ok' | 'duplicate'> {
-  const res = await db('waitlist', {
+/** Inserts the signup and returns its row id; "duplicate" if the unique email index rejects it. */
+async function insertSignup(signup: Signup): Promise<number | 'duplicate'> {
+  const res = await db('waitlist?select=id', {
     method: 'POST',
-    headers: { Prefer: 'return=minimal' },
+    headers: { Prefer: 'return=representation' },
     body: JSON.stringify(signup),
   });
   if (res.status === 409) return 'duplicate'; // two submits racing past the lookup
   if (!res.ok) throw new Error(`Insert failed (${res.status}): ${await res.text()}`);
-  return 'ok';
+  const [row] = await res.json();
+  return row.id;
+}
+
+// ---------------------------------------------------------------- Resend (confirmation email + contact)
+
+const RESEND_API = 'https://api.resend.com';
+const SIGN_OFF = 'The UGC Hoox team';
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]!);
+}
+
+async function resend(path: string, body: unknown, extraHeaders: Record<string, string> = {}) {
+  const res = await fetch(`${RESEND_API}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env('RESEND_API_KEY')}`,
+      'Content-Type': 'application/json',
+      ...extraHeaders,
+    },
+    body: JSON.stringify(body),
+  });
+  return { ok: res.ok, status: res.status, text: await res.text() };
+}
+
+/** Adds the signup to Resend Contacts (and the Waitlist segment, if set). */
+async function createContact(signup: Signup) {
+  const segmentId = Deno.env.get('RESEND_SEGMENT_ID');
+  const result = await resend('/contacts', {
+    email: signup.email,
+    first_name: signup.name,
+    unsubscribed: false,
+    ...(segmentId ? { segments: [segmentId] } : {}),
+  });
+  // A contact that already exists isn't a failure.
+  if (!result.ok && !/already exists/i.test(result.text)) {
+    throw new Error(`Resend contact failed (${result.status}): ${result.text}`);
+  }
+}
+
+/** Sends the "You're on the list" email — once per row, even if retried. */
+async function sendConfirmation(signup: Signup, rowId: number) {
+  const first = signup.name.split(/\s+/)[0];
+  const pitch =
+    "We're building the tool that reads your brand emails and puts every deal, " +
+    'deadline and payment on one calendar.';
+
+  const html = `
+    <div style="font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#0F172A;">
+      <h1 style="font-size:24px;margin:0 0 16px;">You're on the list 🎉</h1>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 16px;">Hey ${escapeHtml(first)},</p>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 16px;">
+        Thanks for joining the <strong style="color:#F97316;">UGC Hoox</strong> waitlist. ${pitch}
+      </p>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 24px;">We'll email you as soon as early access opens.</p>
+      <p style="font-size:14px;color:#475569;margin:0;">— ${SIGN_OFF}</p>
+    </div>`;
+
+  const text = [
+    `Hey ${first},`,
+    '',
+    `Thanks for joining the UGC Hoox waitlist. ${pitch}`,
+    '',
+    "We'll email you as soon as early access opens.",
+    '',
+    `— ${SIGN_OFF}`,
+  ].join('\n');
+
+  const replyTo = Deno.env.get('RESEND_REPLY_TO');
+  const result = await resend('/emails', {
+    from: env('RESEND_FROM'),
+    to: [signup.email],
+    subject: "You're on the UGC Hoox waitlist",
+    html,
+    text,
+    ...(replyTo ? { reply_to: replyTo } : {}),
+  }, {
+    // A retried send for the same row is delivered once.
+    'Idempotency-Key': `waitlist-confirm-${rowId}`,
+  });
+  if (!result.ok) throw new Error(`Resend email failed (${result.status}): ${result.text}`);
 }
 
 // ---------------------------------------------------------------- handler
@@ -185,13 +276,24 @@ Deno.serve(async (req) => {
   const signup = validate(body);
   if ('field' in signup) return json({ error: 'invalid', field: signup.field }, 400, origin);
 
+  let rowId: number;
   try {
     if (await emailExists(signup.email)) return json({ error: 'duplicate' }, 409, origin);
-    if ((await insertSignup(signup)) === 'duplicate') return json({ error: 'duplicate' }, 409, origin);
+    const inserted = await insertSignup(signup);
+    if (inserted === 'duplicate') return json({ error: 'duplicate' }, 409, origin);
+    rowId = inserted;
   } catch (err) {
     console.error(err);
     return json({ error: 'server' }, 500, origin);
   }
+
+  // The signup is stored. Email problems are logged, never shown to the visitor.
+  const [contact, email] = await Promise.allSettled([
+    createContact(signup),
+    sendConfirmation(signup, rowId),
+  ]);
+  if (contact.status === 'rejected') console.error(contact.reason);
+  if (email.status === 'rejected') console.error(email.reason);
 
   return json({ ok: true }, 200, origin);
 });

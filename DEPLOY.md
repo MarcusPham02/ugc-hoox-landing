@@ -3,8 +3,8 @@
 > **Status (2026-12-02): Netlify deployment is on hold.** The waitlist form
 > POSTs to one Supabase Edge Function, `waitlist-signup`, which validates and
 > stores the signup. No SQL lives in this repo: the table is set up once in the
-> Supabase dashboard. The Resend confirmation email is being added to that same
-> function next (the old webhook-driven `waitlist-resend` function is unused).
+> Supabase dashboard. After saving, the same function adds a Resend contact and
+> sends the "You're on the list" confirmation email (no webhook).
 
 The site is a static page (`index.html`, `css/`, `js/` at the repo root). Netlify's
 build only copies those into `dist/`, injects Supabase credentials, and publishes `dist/`.
@@ -78,8 +78,8 @@ the only destination.
 
 ## 4. (Optional) Email on signup
 
-Watch new signups in the `waitlist` table. (Resend contacts follow once the
-confirmation email is wired into `waitlist-signup`.)
+Watch new signups in the `waitlist` table, or in Resend → Audience (the
+Waitlist segment).
 
 ## 5. Test end-to-end
 
@@ -107,10 +107,30 @@ from waitlist group by variant order by variant;
 
 Or `bash scripts/waitlist-count.sh` (prints total + A + B).
 
-## Resend — confirmation email (next phase)
+## Resend — confirmation email + contact
 
-Not wired yet. The confirmation email + Resend contact will be sent by the
-`waitlist-signup` function itself after a successful insert (no webhook), using
-the Supabase secrets `RESEND_API_KEY`, `RESEND_FROM` (an address on the domain
-verified in Resend) and optional `RESEND_SEGMENT_ID`. The old
-`supabase/functions/waitlist-resend/` folder will then be deleted.
+After a successful save, `waitlist-signup` (in parallel) adds the signup to
+Resend Contacts — in the Waitlist segment if set — and sends the "You're on the
+list" email, signed "The UGC Hoox team". The send carries
+`Idempotency-Key: waitlist-confirm-<row id>`, so one row gets one email. If
+Resend fails or isn't configured, the error is logged and the visitor still
+sees success (the row is saved). Duplicates, honeypot hits and invalid input
+send nothing.
+
+1. **Resend:** domain shows **Verified** (Domains); create an API key with
+   sending access (API Keys); create a segment "Waitlist" (Audience → Segments)
+   and copy its ID.
+2. **Secrets** (Supabase only — never in the page or repo):
+   ```sh
+   supabase secrets set \
+     RESEND_API_KEY=re_... \
+     RESEND_FROM="UGC Hoox <hello@your-domain>" \
+     RESEND_SEGMENT_ID=<segment id> \
+     RESEND_REPLY_TO=<inbox you read>      # optional
+   ```
+   `RESEND_FROM` must be on the verified domain. Change any value later with the
+   same command (or `supabase secrets unset RESEND_REPLY_TO`), then redeploy.
+3. **Deploy:** `supabase functions deploy waitlist-signup --no-verify-jwt`
+4. **Test:** sign up with your own email → the email arrives, Resend → Emails
+   shows it **Delivered**, the contact is in the Waitlist segment, and Supabase →
+   Edge Functions → `waitlist-signup` → Logs show no `Resend … failed` errors.
