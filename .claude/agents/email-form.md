@@ -25,8 +25,10 @@ The contact form spans three places:
   Note this file **also** holds the FAQ accordion; touch only the form portion and
   leave the accordion to `js-interactive`.
 - `supabase/functions/waitlist-signup/index.ts` — the only backend: CORS allow-list
-  (`ALLOWED_ORIGINS` secret), validation, honeypot, duplicate check, insert with the
-  auto-injected service-role key.
+  (`ALLOWED_ORIGINS` secret), validation, honeypot, rate limits (`signup_attempts`),
+  duplicate / re-send check, insert, Resend contact + email.
+- `supabase/functions/waitlist-resend-pending/index.ts` — admin re-send of unstamped rows.
+- `supabase/functions/_shared/` — shared DB key/REST helpers and Resend email code.
 
 This is a focused slice that crosses the `html-content` and `js-interactive` agents'
 territory. You own the **form end-to-end**; when a change is purely structural copy
@@ -36,7 +38,7 @@ or purely unrelated behavior, defer to those owners.
 
 1. The JSON body is `{name, email, variant, website}` (`variant` from `#abVariant`,
    `website` = honeypot). Server limits (name ≤100, email ≤254) must match the inputs'
-   `maxlength`. Responses: 200 ok, 409 duplicate, 400 `{field}`, 403 origin, 500 server.
+   `maxlength`. Responses: 200 ok, 409 duplicate, 429 rate limited, 400 `{field}`, 403 origin, 500 server.
 2. `window.SUPABASE_URL` in `index.html` must hold the project URL at serve time (the
    `YOUR_SUPABASE_URL` placeholder is injected at build). The page holds **no
    Supabase key**; every key is a Supabase function secret (the injected `SUPABASE_SECRET_KEYS`, …).

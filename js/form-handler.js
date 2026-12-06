@@ -208,6 +208,10 @@
           showFormMessage('You\'re already on the list. We\'ll be in touch soon.', 'success');
           return;
         }
+        if (result.status === 429) {
+          showFormMessage('Too many signups right now. Please try again later.', 'error');
+          return;
+        }
         if (result.status === 400 && result.body && f[result.body.field]) {
           showFieldError(f[result.body.field], 'Please check this field.');
           showFormMessage('Please fix the errors above.', 'error');

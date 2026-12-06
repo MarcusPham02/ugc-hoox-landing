@@ -111,11 +111,11 @@ Or `bash scripts/waitlist-count.sh` (prints total + A + B).
 
 After a successful save, `waitlist-signup` (in parallel) adds the signup to
 Resend Contacts — in the Waitlist segment if set — and sends the "You're on the
-list" email, signed "The UGC Hoox team". The send carries
-`Idempotency-Key: waitlist-confirm-<row id>`, so one row gets one email. If
-Resend fails or isn't configured, the error is logged and the visitor still
-sees success (the row is saved). Duplicates, honeypot hits and invalid input
-send nothing.
+list" email, signed "The UGC Hoox team". Once Resend accepts the email, the row's
+`confirmation_sent_at` is stamped. Resend 429/5xx answers are retried (3 tries,
+same Idempotency-Key, so never two emails). If it still fails, the error is
+logged and the visitor still sees success (the row is saved, unstamped).
+Duplicates, honeypot hits, invalid input and rate-limited requests send nothing.
 
 1. **Resend:** domain shows **Verified** (Domains); create an API key with
    sending access (API Keys); create a segment "Waitlist" (Audience → Segments)
@@ -131,6 +131,49 @@ send nothing.
    `RESEND_FROM` must be on the verified domain. Change any value later with the
    same command (or `supabase secrets unset RESEND_REPLY_TO`), then redeploy.
 3. **Deploy:** `supabase functions deploy waitlist-signup --no-verify-jwt`
-4. **Test:** sign up with your own email → the email arrives, Resend → Emails
-   shows it **Delivered**, the contact is in the Waitlist segment, and Supabase →
-   Edge Functions → `waitlist-signup` → Logs show no `Resend … failed` errors.
+4. **Test:** sign up with an address not yet on the list → the email arrives,
+   Resend → Emails shows it **Delivered**, the contact is in the Waitlist
+   segment, the row has `confirmation_sent_at`, and Supabase → Edge Functions →
+   `waitlist-signup` → Logs show no `Resend … failed` errors.
+
+## Abuse limits + failed-email recovery
+
+**Rate limits.** Every signup that passes validation is recorded in
+`signup_attempts` (hashed IP only: SHA-256 of `RATE_LIMIT_SALT:ip`; rows older
+than 24h are deleted automatically). Over **3 per IP per hour** or **50 per hour
+in total**, the function answers 429 and the page shows "Too many signups right
+now". Change the limits without code:
+`supabase secrets set RATE_LIMIT_PER_IP=5 RATE_LIMIT_PER_HOUR=100`, then redeploy.
+
+**Re-signup.** If someone signs up again and their row has no
+`confirmation_sent_at`, the email is sent again (they see "You're on the
+list!"). Confirmed addresses still get "already on the list".
+
+**After a Resend outage** — send every unsent confirmation with the admin
+function (≤ 50 per run, ~2/second; run again while `pending > sent`):
+```sh
+curl -X POST "https://<ref>.supabase.co/functions/v1/waitlist-resend-pending" \
+  -H "x-admin-secret: $ADMIN_SECRET"
+# → {"pending":N,"sent":N,"failed":[row ids]}
+```
+
+**One-time setup** (dashboard + CLI, no SQL in the repo):
+1. Table Editor → `waitlist` → add column `confirmation_sent_at`
+   (timestamptz, nullable, no default).
+2. Table Editor → new table `signup_attempts`: `id` int8 identity primary key,
+   `created_at` timestamptz default `now()`, `ip_hash` text nullable.
+   **RLS enabled, no policies.**
+3. Existing rows: either delete test rows, or fill `confirmation_sent_at` for
+   rows that already got their email — otherwise the admin function re-sends
+   to them.
+4. Secrets:
+   ```sh
+   supabase secrets set RATE_LIMIT_SALT="$(openssl rand -hex 16)" ADMIN_SECRET="$(openssl rand -hex 24)"
+   ```
+   Keep a copy of `ADMIN_SECRET` (password manager) to run the admin function;
+   `supabase secrets list` only shows its fingerprint.
+5. Deploy both:
+   ```sh
+   supabase functions deploy waitlist-signup --no-verify-jwt
+   supabase functions deploy waitlist-resend-pending --no-verify-jwt
+   ```
